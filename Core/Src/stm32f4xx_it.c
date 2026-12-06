@@ -278,6 +278,8 @@ void USART1_IRQHandler(void)
 			ibus_rx_buf[cnt] = usart1_rx_data;
 			cnt = 0;
 			ibus_rx_cplt_flag = 1;
+			rx_frame_count++;
+      frame_rx_tick = HAL_GetTick();
 			break;
 		default:
 			ibus_rx_buf[cnt] = usart1_rx_data;

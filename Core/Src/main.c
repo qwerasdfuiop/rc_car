@@ -62,6 +62,14 @@ unsigned char overturn_flag = 0;
 // 일정 주기마다 자이로 센서값을 읽어서 전복되어 있으면 증가
 uint8_t overturn_cnt = 0;
 
+volatile uint32_t rx_frame_count = 0;
+volatile uint32_t checksum_pass_count = 0;
+volatile uint32_t checksum_fail_count = 0;
+volatile uint32_t frame_rx_tick = 0;
+volatile uint8_t latency_pending = 0;
+uint32_t latency_rx_tick = 0;
+volatile uint32_t latency_ms = 0;
+volatile uint32_t latency_max_ms = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -723,6 +731,15 @@ void Check_failflag(void){
 	  {
 		  Motor_Control(iBus.LV, iBus.LH);
 		  HAL_GPIO_WritePin(GPIOC, RED_LED_Pin, GPIO_PIN_RESET);
+      if (latency_pending)
+      {
+          latency_pending = 0;
+          latency_ms = HAL_GetTick() - latency_rx_tick;
+          if (latency_ms > latency_max_ms)
+          {
+              latency_max_ms = latency_ms;
+          }
+      }
 	  }
 	  else // 모터 정지, 적색 led 켜짐
 	  {
@@ -742,8 +759,9 @@ void Check_sigrx_cplt(void){
 		{
 			// 조종기 신호 32바이트를 파싱
 			iBus_Parsing(&ibus_rx_buf[0], &iBus);
+			checksum_pass_count++;
 			// 마지막 정상 프레임 수신 시각 기록
-      last_ibus_rx_tick = HAL_GetTick();
+			last_ibus_rx_tick = HAL_GetTick();
 			// 조종 수신기로부터 수신되는 조종 송신기 <-> 조종 수신기 간의 fail 정보 확인
 			if(iBus_isActiveFailsafe(&iBus) == 1)
 			{
@@ -753,7 +771,10 @@ void Check_sigrx_cplt(void){
 			{
 				sigfail_flag = 0;
 			}
-		}  
+		}
+		else{
+			checksum_fail_count++;
+		}
 	}
   iBus_Check_Timeout();
 }
