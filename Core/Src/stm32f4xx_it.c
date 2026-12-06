@@ -205,6 +205,7 @@ void USART1_IRQHandler(void)
 
       if (iBusRxQueueHandle != NULL)
       {
+    	  frame_rx_tick = HAL_GetTick();
           osStatus_t status = osMessageQueuePut(
               iBusRxQueueHandle,
               ibus_rx_buf,

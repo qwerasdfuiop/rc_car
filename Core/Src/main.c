@@ -54,6 +54,15 @@ I2C_HandleTypeDef hi2c1;
 
 SPI_HandleTypeDef hspi1;
 
+volatile uint32_t rx_frame_count = 0;
+volatile uint32_t checksum_pass_count = 0;
+volatile uint32_t checksum_fail_count = 0;
+volatile uint32_t frame_rx_tick = 0;
+volatile uint8_t latency_pending = 0;
+uint32_t latency_rx_tick = 0;
+volatile uint32_t latency_ms = 0;
+volatile uint32_t latency_max_ms = 0;
+
 /* Definitions for ControlTask */
 osThreadId_t ControlTaskHandle;
 const osThreadAttr_t ControlTask_attributes = {
@@ -755,6 +764,15 @@ void Check_failflag(void){
 
     Motor_Control(go_back, left_right);
     HAL_GPIO_WritePin(GPIOC, RED_LED_Pin, GPIO_PIN_RESET);
+    if (latency_pending)
+    {
+        latency_pending = 0;
+        latency_ms = HAL_GetTick() - latency_rx_tick;
+        if (latency_ms > latency_max_ms)
+        {
+            latency_max_ms = latency_ms;
+        }
+    }
   }
   else // 모터 정지, 적색 led 켜짐
   {
@@ -775,6 +793,18 @@ void Check_sigrx_cplt(uint8_t *rxFrame){
     last_ibus_rx_tick = HAL_GetTick();
     // 조종기 신호 32바이트를 파싱
     iBus_Parsing(rxFrame, &parsed);
+
+
+    if (iBus_isActiveFailsafe(&iBus) == 1)
+    {
+        sigfail_flag = 1;
+    }
+    else
+    {
+        sigfail_flag = 0;
+        latency_rx_tick = frame_rx_tick;
+        latency_pending = 1;
+    }
 
     taskENTER_CRITICAL();
     iBus = parsed;
@@ -844,7 +874,7 @@ void StartControlTask(void *argument)
   {
     vTaskDelayUntil(
       &xLastWakeTime,
-      pdMS_TO_TICKS(10)
+      pdMS_TO_TICKS(2)
     );
     // 조종 송신기 <-> 조종 수신기 간의 타임아웃 확인
     iBus_Check_Timeout();
@@ -867,11 +897,17 @@ void StartControlTask(void *argument)
 void StartReceiverTask(void *argument)
 {
   /* USER CODE BEGIN StartReceiverTask */
-  uint8_t rxFrame[32];
+	TickType_t xLastWakeTime = xTaskGetTickCount();
+	uint8_t rxFrame[32];
   LL_USART_EnableIT_RXNE(USART1);
+
   /* Infinite loop */
   for(;;)
   {
+	vTaskDelayUntil(
+	  &xLastWakeTime,
+	  pdMS_TO_TICKS(8)
+	);
     if (osMessageQueueGet(iBusRxQueueHandle, rxFrame, NULL, osWaitForever) == osOK)
     {
       // 조종기 신호 32바이트를 수신했음을 확인
@@ -897,7 +933,7 @@ void StartOverturnTask(void *argument)
   {
     vTaskDelayUntil(
       &xLastWakeTime,
-      pdMS_TO_TICKS(100)
+      pdMS_TO_TICKS(4)
     );
     
     Check_if_overturn();
@@ -925,7 +961,7 @@ void StartDisplayTask(void *argument)
   for(;;)
   {
     //200ms 제어 주기
-    vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(200));
+    vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(32));
     // 전압을 ADC로 읽음
     uint16_t tempVolt = adcVal & 0xFFF;
     // ADC로부터 전압을 계산
