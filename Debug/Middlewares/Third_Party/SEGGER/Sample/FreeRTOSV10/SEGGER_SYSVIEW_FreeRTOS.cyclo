@@ -1,0 +1,6 @@
+../Middlewares/Third_Party/SEGGER/Sample/FreeRTOSV10/SEGGER_SYSVIEW_FreeRTOS.c:80:13:_cbSendTaskList	2
+../Middlewares/Third_Party/SEGGER/Sample/FreeRTOSV10/SEGGER_SYSVIEW_FreeRTOS.c:100:12:_cbGetTime	1
+../Middlewares/Third_Party/SEGGER/Sample/FreeRTOSV10/SEGGER_SYSVIEW_FreeRTOS.c:129:6:SYSVIEW_AddTask	3
+../Middlewares/Third_Party/SEGGER/Sample/FreeRTOSV10/SEGGER_SYSVIEW_FreeRTOS.c:159:6:SYSVIEW_UpdateTask	5
+../Middlewares/Third_Party/SEGGER/Sample/FreeRTOSV10/SEGGER_SYSVIEW_FreeRTOS.c:190:6:SYSVIEW_DeleteTask	6
+../Middlewares/Third_Party/SEGGER/Sample/FreeRTOSV10/SEGGER_SYSVIEW_FreeRTOS.c:231:6:SYSVIEW_SendTaskInfo	1

@@ -29,4 +29,7 @@ Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 \
 Middlewares/Third_Party/FreeRTOS/Source \
 Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F \
 Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang \
+Middlewares/Third_Party/SEGGER/Config \
+Middlewares/Third_Party/SEGGER/SEGGER \
+Middlewares/Third_Party/SEGGER/Sample/FreeRTOSV10 \
 

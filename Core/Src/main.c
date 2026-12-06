@@ -98,6 +98,8 @@ unsigned char overturn_flag = 0;
 uint8_t overturn_cnt = 0;
 // 배터리 전압을 읽는 adc 값
 uint32_t adcVal;
+#define DWT_CTRL	(*(volatile uint32_t*)0XE0001000)
+#define DEMCR     (*(volatile uint32_t *)0xE000EDFC)
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -187,6 +189,8 @@ int main(void)
 
   HAL_ADC_Start_DMA(&hadc1, &adcVal, 1);
 
+
+
   /* USER CODE END 2 */
 
   /* Init scheduler */
@@ -194,6 +198,11 @@ int main(void)
 
   /* USER CODE BEGIN RTOS_MUTEX */
   /* add mutexes, ... */
+  DEMCR |= (1u << 24);
+  DWT_CTRL |= (1 << 0);
+
+  SEGGER_SYSVIEW_Conf();
+
   /* USER CODE END RTOS_MUTEX */
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
@@ -234,6 +243,7 @@ int main(void)
   /* USER CODE END RTOS_EVENTS */
 
   /* Start scheduler */
+
   osKernelStart();
 
   /* We should never get here as control is now taken by the scheduler */
@@ -826,6 +836,7 @@ void Check_if_overturn(void){
 void StartControlTask(void *argument)
 {
   /* USER CODE BEGIN 5 */
+  SEGGER_SYSVIEW_Start();
   TickType_t xLastWakeTime = xTaskGetTickCount();
 
   /* Infinite loop */
