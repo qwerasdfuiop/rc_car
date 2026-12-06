@@ -35,8 +35,6 @@ extern uint8_t ibus_rx_cplt_flag;
 
 extern uint8_t tim3_1000ms_flag;
 extern uint8_t tim3_100ms_flag;
-
-extern volatile uint32_t frame_rx_tick;
 /* USER CODE END Includes */
 
 /* Exported types ------------------------------------------------------------*/
@@ -61,6 +59,8 @@ void MemManage_Handler(void);
 void BusFault_Handler(void);
 void UsageFault_Handler(void);
 void DebugMon_Handler(void);
+void I2C1_EV_IRQHandler(void);
+void I2C1_ER_IRQHandler(void);
 void USART1_IRQHandler(void);
 void USART2_IRQHandler(void);
 void TIM6_DAC_IRQHandler(void);

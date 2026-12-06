@@ -6,6 +6,7 @@
  */
 #include "MPU6050.h"
 #include "main.h"
+#include "cmsis_os.h"
 
 #define MPU6050_ADDR 0xD0
 
@@ -23,8 +24,8 @@ int16_t Gyro_X_RAW, Gyro_Y_RAW, Gyro_Z_RAW = 0;
 float Ax, Ay, Az = 0;
 float Gx, Gy, Gz = 0;
 
-//uint8_t MPU_Rx_Buffer[14]; // 가속도~자이로까지 통째로 담을 버퍼
-//uint8_t Rec_Data[6];
+static uint8_t Rec_Data[6];
+
 
 void MPU6050_Init (void)
 {
@@ -67,22 +68,22 @@ void MPU6050_Init (void)
 
 void MPU6050_Read_Accel (void)
 {
-  uint8_t Rec_Data[6];
-  // Read 6 BYTES of data starting from ACCEL_XOUT_H register
-  HAL_I2C_Mem_Read(&hi2c1, MPU6050_ADDR, ACCEL_XOUT_H_REG, 1, Rec_Data, 6, 1000);
+  HAL_I2C_Mem_Read_IT(&hi2c1, MPU6050_ADDR, ACCEL_XOUT_H_REG,I2C_MEMADD_SIZE_8BIT, Rec_Data, 6);
+  if (osSemaphoreAcquire(accelDoneSemHandle, 2) != osOK)
+  {
+    return;
+  }
+  if (accel_ok == 0)
+  {
+    return;
+  }
 
-  Accel_X_RAW = (int16_t)(Rec_Data[0] << 8 | Rec_Data[1]);
-  Accel_Y_RAW = (int16_t)(Rec_Data[2] << 8 | Rec_Data[3]);
-  Accel_Z_RAW = (int16_t)(Rec_Data[4] << 8 | Rec_Data[5]);
-
-  /*** To convert the RAW values into acceleration in 'g'
-   * we have to divide according to the Full scale value set in FS_SEL
-   * I have configured FS_SEL = 0, so I am dividing by 16384.0
-   * for more details check ACCEL_CONFIG Register              ****/
-
-  Ax = Accel_X_RAW/16384.0;
-  Ay = Accel_Y_RAW/16384.0;
-  Az = Accel_Z_RAW/16384.0;
+  Accel_X_RAW = (int16_t)((Rec_Data[0] << 8) | Rec_Data[1]);
+  Accel_Y_RAW = (int16_t)((Rec_Data[2] << 8) | Rec_Data[3]);
+  Accel_Z_RAW = (int16_t)((Rec_Data[4] << 8) | Rec_Data[5]);
+  Ax = Accel_X_RAW / 16384.0f;
+  Ay = Accel_Y_RAW / 16384.0f;
+  Az = Accel_Z_RAW / 16384.0f;
 }
 
 void MPU6050_Read_Gyro (void)

@@ -29,6 +29,8 @@
 #include "MPU6050.h"
 #include "max7219.h"
 #include "stm32f4xx_it.h"
+#include "FreeRTOS.h"
+#include "semphr.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -53,15 +55,6 @@ DMA_HandleTypeDef hdma_adc1;
 I2C_HandleTypeDef hi2c1;
 
 SPI_HandleTypeDef hspi1;
-
-volatile uint32_t rx_frame_count = 0;
-volatile uint32_t checksum_pass_count = 0;
-volatile uint32_t checksum_fail_count = 0;
-volatile uint32_t frame_rx_tick = 0;
-volatile uint8_t latency_pending = 0;
-uint32_t latency_rx_tick = 0;
-volatile uint32_t latency_ms = 0;
-volatile uint32_t latency_max_ms = 0;
 
 /* Definitions for ControlTask */
 osThreadId_t ControlTaskHandle;
@@ -96,6 +89,11 @@ osMessageQueueId_t iBusRxQueueHandle;
 const osMessageQueueAttr_t iBusRxQueue_attributes = {
   .name = "iBusRxQueue"
 };
+/* Definitions for accelDoneSem */
+osSemaphoreId_t accelDoneSemHandle;
+const osSemaphoreAttr_t accelDoneSem_attributes = {
+  .name = "accelDoneSem"
+};
 /* USER CODE BEGIN PV */
 // 조종기 통신 타임아웃 타이머
 uint32_t last_ibus_rx_tick = 0;
@@ -107,6 +105,11 @@ unsigned char overturn_flag = 0;
 uint8_t overturn_cnt = 0;
 // 배터리 전압을 읽는 adc 값
 uint32_t adcVal;
+// mpu6050 i2c 수신 정상 여부
+volatile uint8_t accel_ok;
+
+extern BaseType_t i2cYield;
+//systemview용 define
 #define DWT_CTRL	(*(volatile uint32_t*)0XE0001000)
 #define DEMCR     (*(volatile uint32_t *)0xE000EDFC)
 /* USER CODE END PV */
@@ -214,6 +217,10 @@ int main(void)
 
   /* USER CODE END RTOS_MUTEX */
 
+  /* Create the semaphores(s) */
+  /* creation of accelDoneSem */
+  accelDoneSemHandle = osSemaphoreNew(1, 0, &accelDoneSem_attributes);
+
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
   /* USER CODE END RTOS_SEMAPHORES */
@@ -252,7 +259,6 @@ int main(void)
   /* USER CODE END RTOS_EVENTS */
 
   /* Start scheduler */
-
   osKernelStart();
 
   /* We should never get here as control is now taken by the scheduler */
@@ -764,15 +770,6 @@ void Check_failflag(void){
 
     Motor_Control(go_back, left_right);
     HAL_GPIO_WritePin(GPIOC, RED_LED_Pin, GPIO_PIN_RESET);
-    if (latency_pending)
-    {
-        latency_pending = 0;
-        latency_ms = HAL_GetTick() - latency_rx_tick;
-        if (latency_ms > latency_max_ms)
-        {
-            latency_max_ms = latency_ms;
-        }
-    }
   }
   else // 모터 정지, 적색 led 켜짐
   {
@@ -802,8 +799,6 @@ void Check_sigrx_cplt(uint8_t *rxFrame){
     else
     {
         sigfail_flag = 0;
-        latency_rx_tick = frame_rx_tick;
-        latency_pending = 1;
     }
 
     taskENTER_CRITICAL();
@@ -852,7 +847,39 @@ void Check_if_overturn(void){
   }
 }
 
-
+/**
+  * @brief  Memory Rx Transfer completed callback.
+  * @param  hi2c Pointer to a I2C_HandleTypeDef structure that contains
+  *                the configuration information for the specified I2C.
+  * @retval None
+  */
+  void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c)
+  {
+    if (hi2c->Instance == I2C1)
+    {
+      accel_ok = 1;
+      BaseType_t yield = pdFALSE;
+      xSemaphoreGiveFromISR((SemaphoreHandle_t)accelDoneSemHandle, &yield);
+      if (yield != pdFALSE) {
+        i2cYield = pdTRUE;
+      }
+      portYIELD_FROM_ISR(yield);
+    }
+  }
+  
+  void HAL_I2C_ErrorCallback(I2C_HandleTypeDef *hi2c)
+  {
+    if (hi2c->Instance == I2C1)
+    {
+      accel_ok = 0;
+      BaseType_t yield = pdFALSE;
+      xSemaphoreGiveFromISR((SemaphoreHandle_t)accelDoneSemHandle, &yield);
+      if (yield != pdFALSE) {
+        i2cYield = pdTRUE;
+      }
+      portYIELD_FROM_ISR(yield);
+    }
+  }
 
 /* USER CODE END 4 */
 
@@ -961,7 +988,7 @@ void StartDisplayTask(void *argument)
   for(;;)
   {
     //200ms 제어 주기
-    vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(32));
+    vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(16));
     // 전압을 ADC로 읽음
     uint16_t tempVolt = adcVal & 0xFFF;
     // ADC로부터 전압을 계산

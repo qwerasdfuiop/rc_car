@@ -23,6 +23,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "cmsis_os2.h"
+#include "SEGGER_SYSVIEW.h"
+#include "FreeRTOS.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -50,6 +52,8 @@ uint8_t usart2_rx_flag = 0;
 uint8_t usart2_rx_data = 0;
 
 uint8_t ibus_rx_buf[32];
+
+BaseType_t i2cYield;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -64,6 +68,7 @@ uint8_t ibus_rx_buf[32];
 
 /* External variables --------------------------------------------------------*/
 extern DMA_HandleTypeDef hdma_adc1;
+extern I2C_HandleTypeDef hi2c1;
 extern TIM_HandleTypeDef htim6;
 
 /* USER CODE BEGIN EV */
@@ -169,11 +174,54 @@ void DebugMon_Handler(void)
 /******************************************************************************/
 
 /**
+  * @brief This function handles I2C1 event interrupt.
+  */
+void I2C1_EV_IRQHandler(void)
+{
+  /* USER CODE BEGIN I2C1_EV_IRQn 0 */
+
+  /* USER CODE END I2C1_EV_IRQn 0 */
+	  SEGGER_SYSVIEW_RecordEnterISR();
+	  i2cYield = pdFALSE;
+	  HAL_I2C_EV_IRQHandler(&hi2c1);
+	  if (i2cYield != pdFALSE) {
+	    SEGGER_SYSVIEW_RecordExitISRToScheduler();
+	  } else {
+	    SEGGER_SYSVIEW_RecordExitISR();
+	  }
+  /* USER CODE BEGIN I2C1_EV_IRQn 1 */
+
+  /* USER CODE END I2C1_EV_IRQn 1 */
+}
+
+/**
+  * @brief This function handles I2C1 error interrupt.
+  */
+void I2C1_ER_IRQHandler(void)
+{
+  /* USER CODE BEGIN I2C1_ER_IRQn 0 */
+
+  /* USER CODE END I2C1_ER_IRQn 0 */
+	  SEGGER_SYSVIEW_RecordEnterISR();
+	  i2cYield = pdFALSE;
+	  HAL_I2C_ER_IRQHandler(&hi2c1);
+	  if (i2cYield != pdFALSE) {
+	    SEGGER_SYSVIEW_RecordExitISRToScheduler();
+	  } else {
+	    SEGGER_SYSVIEW_RecordExitISR();
+	  }
+  /* USER CODE BEGIN I2C1_ER_IRQn 1 */
+
+  /* USER CODE END I2C1_ER_IRQn 1 */
+}
+
+/**
   * @brief This function handles USART1 global interrupt.
   */
 void USART1_IRQHandler(void)
 {
   /* USER CODE BEGIN USART1_IRQn 0 */
+	SEGGER_SYSVIEW_RecordEnterISR();
 	static unsigned char cnt = 0;
 
 	if(LL_USART_IsActiveFlag_RXNE(USART1))
@@ -205,7 +253,6 @@ void USART1_IRQHandler(void)
 
       if (iBusRxQueueHandle != NULL)
       {
-    	  frame_rx_tick = HAL_GetTick();
           osStatus_t status = osMessageQueuePut(
               iBusRxQueueHandle,
               ibus_rx_buf,
@@ -225,6 +272,7 @@ void USART1_IRQHandler(void)
 			break;
 		}
 	}
+	SEGGER_SYSVIEW_RecordExitISRToScheduler();
   /* USER CODE END USART1_IRQn 0 */
   /* USER CODE BEGIN USART1_IRQn 1 */
 
