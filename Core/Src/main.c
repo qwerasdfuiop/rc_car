@@ -259,6 +259,7 @@ int main(void)
   /* USER CODE END RTOS_EVENTS */
 
   /* Start scheduler */
+
   osKernelStart();
 
   /* We should never get here as control is now taken by the scheduler */
@@ -899,17 +900,17 @@ void StartControlTask(void *argument)
   /* Infinite loop */
   for(;;)
   {
-    vTaskDelayUntil(
-      &xLastWakeTime,
-      pdMS_TO_TICKS(2)
-    );
+
     // 조종 송신기 <-> 조종 수신기 간의 타임아웃 확인
     iBus_Check_Timeout();
 
     // 전복되어 있지 않고, fail-safe 가 없으면 모터 제어
     Check_failflag();
 
-
+    vTaskDelayUntil(
+      &xLastWakeTime,
+      pdMS_TO_TICKS(1)
+    );
   }
   /* USER CODE END 5 */
 }
@@ -924,17 +925,13 @@ void StartControlTask(void *argument)
 void StartReceiverTask(void *argument)
 {
   /* USER CODE BEGIN StartReceiverTask */
-	TickType_t xLastWakeTime = xTaskGetTickCount();
 	uint8_t rxFrame[32];
   LL_USART_EnableIT_RXNE(USART1);
 
   /* Infinite loop */
   for(;;)
   {
-	vTaskDelayUntil(
-	  &xLastWakeTime,
-	  pdMS_TO_TICKS(8)
-	);
+
     if (osMessageQueueGet(iBusRxQueueHandle, rxFrame, NULL, osWaitForever) == osOK)
     {
       // 조종기 신호 32바이트를 수신했음을 확인
@@ -958,12 +955,12 @@ void StartOverturnTask(void *argument)
   /* Infinite loop */
   for(;;)
   {
-    vTaskDelayUntil(
+	Check_if_overturn();
+
+	vTaskDelayUntil(
       &xLastWakeTime,
-      pdMS_TO_TICKS(4)
+      pdMS_TO_TICKS(2)
     );
-    
-    Check_if_overturn();
   }
   /* USER CODE END StartOverturnTask */
 }
@@ -987,8 +984,7 @@ void StartDisplayTask(void *argument)
   /* Infinite loop */
   for(;;)
   {
-    //200ms 제어 주기
-    vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(16));
+
     // 전압을 ADC로 읽음
     uint16_t tempVolt = adcVal & 0xFFF;
     // ADC로부터 전압을 계산
@@ -998,6 +994,9 @@ void StartDisplayTask(void *argument)
     batLevel = batLevel > 8 ? 8 : batLevel;
     // 배터리 레벨을 디스플레이
     display_voltage_level(batLevel);
+
+    //200ms 제어 주기
+    vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(4));
   }
   /* USER CODE END StartDisplayTask */
 }

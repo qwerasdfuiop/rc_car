@@ -494,12 +494,6 @@ void xPortSysTickHandler( void )
 	portDISABLE_INTERRUPTS();
 	{
 		/* Increment the RTOS tick. */
-		if( xTaskIncrementTick() != pdFALSE )
-		{
-			/* A context switch is required.  Context switching is performed in
-			the PendSV interrupt.  Pend the PendSV interrupt. */
-			portNVIC_INT_CTRL_REG = portNVIC_PENDSVSET_BIT;
-		}
 		traceISR_ENTER();
 		if( xTaskIncrementTick() != pdFALSE )
 		{
