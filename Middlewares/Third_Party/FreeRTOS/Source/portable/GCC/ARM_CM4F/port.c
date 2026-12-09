@@ -494,15 +494,11 @@ void xPortSysTickHandler( void )
 	portDISABLE_INTERRUPTS();
 	{
 		/* Increment the RTOS tick. */
-		traceISR_ENTER();
 		if( xTaskIncrementTick() != pdFALSE )
 		{
-		    traceISR_EXIT_TO_SCHEDULER();
-		    portNVIC_INT_CTRL_REG = portNVIC_PENDSVSET_BIT;
-		}
-		else
-		{
-		    traceISR_EXIT();
+			/* A context switch is required.  Context switching is performed in
+			the PendSV interrupt.  Pend the PendSV interrupt. */
+			portNVIC_INT_CTRL_REG = portNVIC_PENDSVSET_BIT;
 		}
 	}
 	portENABLE_INTERRUPTS();

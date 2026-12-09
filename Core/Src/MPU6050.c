@@ -68,7 +68,7 @@ void MPU6050_Init (void)
 
 void MPU6050_Read_Accel (void)
 {
-  HAL_I2C_Mem_Read_IT(&hi2c1, MPU6050_ADDR, ACCEL_XOUT_H_REG,I2C_MEMADD_SIZE_8BIT, Rec_Data, 6);
+  HAL_I2C_Mem_Read_DMA(&hi2c1, MPU6050_ADDR, ACCEL_XOUT_H_REG,I2C_MEMADD_SIZE_8BIT, Rec_Data, 6);
   if (osSemaphoreAcquire(accelDoneSemHandle, 0) != osOK)
   {
     return;
