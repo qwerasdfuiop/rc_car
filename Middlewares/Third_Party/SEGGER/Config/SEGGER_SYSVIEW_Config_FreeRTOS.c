@@ -85,6 +85,8 @@ static void _cbSendSystemDesc(void) {
   SEGGER_SYSVIEW_SendSysDesc("I#15=SysTick");
   SEGGER_SYSVIEW_SendSysDesc("I#47=I2C1_EV,I#48=I2C1_ER");
   SEGGER_SYSVIEW_SendSysDesc("I#53=USART1");
+  SEGGER_SYSVIEW_SendSysDesc("I#27=DMA1_Stream0");
+  SEGGER_SYSVIEW_NameMarker(0, "I2C DMA read");
 }
 
 /*********************************************************************

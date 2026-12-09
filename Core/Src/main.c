@@ -865,6 +865,7 @@ void Check_if_overturn(void){
     {
       accel_ok = 1;
       BaseType_t yield = pdFALSE;
+      SEGGER_SYSVIEW_MarkStop(0);
       xSemaphoreGiveFromISR((SemaphoreHandle_t)accelDoneSemHandle, &yield);
       if (yield != pdFALSE) {
         i2cYield = pdTRUE;
