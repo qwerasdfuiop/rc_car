@@ -797,16 +797,6 @@ void Check_sigrx_cplt(uint8_t *rxFrame){
     // 조종기 신호 32바이트를 파싱
     iBus_Parsing(rxFrame, &parsed);
 
-
-    if (iBus_isActiveFailsafe(&iBus) == 1)
-    {
-        sigfail_flag = 1;
-    }
-    else
-    {
-        sigfail_flag = 0;
-    }
-
     taskENTER_CRITICAL();
     iBus = parsed;
     taskEXIT_CRITICAL();
