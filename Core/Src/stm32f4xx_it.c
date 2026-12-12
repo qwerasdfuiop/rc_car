@@ -194,11 +194,16 @@ void DMA1_Stream0_IRQHandler(void)
 void I2C1_EV_IRQHandler(void)
 {
   /* USER CODE BEGIN I2C1_EV_IRQn 0 */
-
+  SEGGER_SYSVIEW_RecordEnterISR();
+  i2cYield = pdFALSE;
   /* USER CODE END I2C1_EV_IRQn 0 */
   HAL_I2C_EV_IRQHandler(&hi2c1);
   /* USER CODE BEGIN I2C1_EV_IRQn 1 */
-
+  if (i2cYield != pdFALSE) {
+    SEGGER_SYSVIEW_RecordExitISRToScheduler();
+  } else {
+    SEGGER_SYSVIEW_RecordExitISR();
+  }
   /* USER CODE END I2C1_EV_IRQn 1 */
 }
 
