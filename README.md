@@ -1,188 +1,187 @@
-# STM32F446RE RC Car
+# STM32F446RE · FreeRTOS RC Car
 
-> STM32F446RE 기반 무선 조종 RC카를 제작하고, 슈퍼루프 구조를 FreeRTOS 태스크 구조로 확장한 개인 임베디드 프로젝트입니다.
+STM32F446RE 기반 RC카에 **무선 조종, 차동 구동, 전복 감지, 통신 Fail-safe, 배터리 상태 표시**를 통합한 개인 임베디드 시스템 프로젝트입니다. 슈퍼루프로 기능을 먼저 구현한 뒤 FreeRTOS로 기능별 실행을 분리하고, 인터럽트·메시지 큐·DMA·세마포어 및 **SEGGER SystemView**를 활용해 동작을 분석하고 있습니다.
 
-`C` · `STM32F446RE` · `STM32CubeIDE` · `HAL / LL` · `FreeRTOS` · `CMSIS-RTOS2`
+**Tech Stack** · C · STM32F446RE (Cortex-M4) · STM32CubeIDE/CubeMX · HAL/LL · FreeRTOS (CMSIS-RTOS2) · UART · I2C · SPI · ADC/DMA · PWM · SEGGER SystemView
 
-무선 조종 데이터 수신, 좌·우 DC 모터 제어, 통신 장애·전복 감지, 배터리 전압 표시를 하나의 MCU에서 구현했습니다. 주변장치 통합과 데이터시트 기반 MAX7219 드라이버 작성, 인터럽트와 태스크 사이의 데이터 전달에 중점을 두었습니다.
+> **브랜치 안내:** [`main`](https://github.com/qwerasdfuiop/rc_car/tree/main)은 슈퍼루프 구현, [`freertos`](https://github.com/qwerasdfuiop/rc_car/tree/freertos)은 최신 RTOS 구현 및 계측 실험입니다. 아래 FreeRTOS 내용은 **`freertos` 브랜치(2026-12-10 기준)**를 설명합니다. README가 있는 `main` 코드에 RTOS 태스크가 구현되어 있다는 뜻은 아닙니다.
 
-## 브랜치 안내
+## 1. 프로젝트 개요
 
-| 브랜치 | 실행 구조 | 주요 내용 |
-| --- | --- | --- |
-| [main](https://github.com/qwerasdfuiop/rc_car/tree/main) | 인터럽트 + 슈퍼루프 | 기본 주행·보호 로직, 배터리 전압 표시 |
-| [freertos](https://github.com/qwerasdfuiop/rc_car/tree/freertos) | FreeRTOS + CMSIS-RTOS2 | 4개 태스크 분리, iBus 수신 큐, 주기별 실행 및 공유 데이터 보호 |
-
-**FreeRTOS 구현은 `freertos` 브랜치에서 확인할 수 있습니다.** 아래 태스크 및 큐 설명도 해당 브랜치를 기준으로 합니다.
-
-## 1. 주요 기능
-
-| 기능 | 구현 내용 | 주변장치 / 기술 |
-| --- | --- | --- |
-| 무선 조종 수신 | FS-iA6B의 32바이트 iBus 프레임 수집, 체크섬 검사, 채널 파싱 | USART1, RXNE 인터럽트 |
-| 주행 및 차동 조향 | 스틱 입력을 좌·우 모터 출력으로 변환하고 회전 방향·PWM 제어 | TIM1 CH1/CH2, GPIO |
-| 통신 장애 대응 | 마지막 정상 프레임 처리 후 100 ms 이상 경과하거나 수신 데이터의 Failsafe 판정 시 PWM 차단 | HAL tick, 상태 플래그 |
-| 전복 감지 | MPU6050의 Z축 가속도 부호를 반복 확인해 전복 상태 설정 | I2C1 |
-| 배터리 전압 측정 | 분압 회로 출력을 12비트 ADC로 변환하고 DMA로 갱신 | ADC1, DMA2 |
-| 배터리 상태 표시 | 전압을 단계로 환산해 MAX7219 LED 매트릭스에 표시 | SPI1, GPIO LOAD |
-| 시리얼 디버깅 | PC 터미널 연결 및 수신 에코 | USART2 |
-
-## 2. 하드웨어 구성
-
-| 구분 | 구성 |
+| 구분 | 내용 |
 | --- | --- |
-| MCU 보드 | Nucleo-F446RE / ARM Cortex-M4 |
-| 무선 수신기 | FlySky FS-iA6B |
-| 구동부 | 좌·우 DC 모터 및 듀얼 H-브리지 모터 드라이버 |
-| 관성 센서 | MPU6050 |
-| 표시 장치 | MAX7219 + 1088AS 계열 8×8 LED 매트릭스 |
-| 전압 측정 | 저항 분압 회로 + ADC 입력 |
-| 개발 도구 | STM32CubeIDE, STM32CubeMX, ST-LINK |
+| 개발 형태 | 개인 프로젝트 |
+| MCU | ST NUCLEO-F446RE / STM32F446RET6 |
+| 운영 방식 | 슈퍼루프 구현 → FreeRTOS 기반 멀티태스크 구조 |
+| 무선 수신 | FlySky FS-iA6B, iBus 32바이트 프레임, USART1 RX 인터럽트 |
+| 모터 | TB6612FNG 듀얼 모터 드라이버, TIM1 PWM 및 GPIO 방향 제어 |
+| 관성 센서 | MPU6050, I2C1, 3축 가속도 |
+| 표시 | MAX7219 + 8×8 LED 매트릭스, SPI1 |
+| 전압 측정 | 배터리 분압 → ADC1, DMA 순환 전송 |
+| 개발·분석 | STM32CubeIDE, ST-LINK, SEGGER SystemView |
+
+### 하드웨어 구성
 
 ```mermaid
-flowchart TD
-    RX["FS-iA6B"] -->|"iBus / USART1"| MCU["STM32F446RE"]
-    IMU["MPU6050"] <-->|"I2C1"| MCU
-    BAT["배터리 분압 회로"] -->|"ADC1 + DMA"| MCU
-    MCU -->|"PWM + GPIO"| MOTOR["모터 드라이버 / 좌·우 DC 모터"]
-    MCU -->|"SPI1 + LOAD"| LED["MAX7219 / LED 매트릭스"]
-    MCU <-->|"USART2"| PC["PC 터미널"]
+flowchart LR
+    RX["FS-iA6B 수신기"] -->|"iBus · USART1"| MCU["STM32F446RE"]
+    IMU["MPU6050"] -->|"I2C1"| MCU
+    BAT["배터리 / 분압 회로"] -->|"ADC1 + DMA"| MCU
+    MCU -->|"TIM1 PWM + GPIO"| MOTOR["TB6612FNG → 좌·우 DC 모터"]
+    MCU -->|"SPI1 + LOAD"| DISP["MAX7219 → 8×8 LED"]
+    MCU <-->|"USART2"| PC["PC 시리얼 터미널"]
 ```
 
-핀 배치와 주변장치 설정은 사용할 브랜치의 `test.ioc`에서 확인할 수 있습니다.
+실제 핀 배치·클록·인터럽트 설정은 해당 브랜치의 [`test.ioc`](https://github.com/qwerasdfuiop/rc_car/blob/freertos/test.ioc)를 참조하세요.
 
-## 3. FreeRTOS 소프트웨어 구조
+## 2. 주요 기능
 
-### 태스크 구성
+| 기능 | 구현 방식 |
+| --- | --- |
+| 조종 입력 | USART1 RXNE 인터럽트에서 iBus 헤더를 확인하고 32바이트 프레임 수집 |
+| 데이터 검증 | 프레임 체크섬 확인 후 조종 채널 파싱 |
+| 차동 조향 | 스로틀·조향 입력을 좌우 모터 명령으로 혼합, PWM 듀티 및 회전 방향 제어 |
+| 통신 Fail-safe | 정상 프레임 처리 후 100ms 타임아웃 또는 수신 Failsafe 표시 시 PWM 0 |
+| 전복 보호 | MPU6050의 Z축 가속도 부호를 반복 확인해 전복 플래그 설정 및 정지 |
+| 배터리 표시 | ADC/DMA로 갱신한 측정값을 전압 단계로 환산하여 LED 매트릭스에 출력 |
+| 실행 분석 | SystemView에 ISR 진입·종료 및 I2C 전송 계측 마커 기록 |
 
-| 태스크 | 우선순위 | 실행 조건 | 역할 |
+## 3. FreeRTOS 소프트웨어 아키텍처
+
+### 태스크와 실행 조건
+
+| 태스크 | 우선순위 | 코드 설정 | 주요 역할 |
 | --- | --- | --- | --- |
-| `ControlTask` | High | 10 ms 주기 | 통신 타임아웃 검사, 보호 상태에 따른 모터 제어 |
-| `ReceiverTask` | AboveNormal | 수신 큐 대기 | 체크섬 검사, 채널 파싱, 수신 시각·Failsafe 상태 갱신 |
-| `OverturnTask` | Normal | 100 ms 주기 | 가속도 읽기 및 전복 상태 갱신 |
-| `DisplayTask` | Low | 200 ms 주기 | ADC 값의 전압 환산 및 LED 표시 |
+| `ControlTask` | High | 1ms | 타임아웃 검사, 보호 플래그 확인 및 모터 제어 |
+| `ReceiverTask` | AboveNormal | 큐 수신 시 실행 | 체크섬 검사, 채널 파싱, 수신 상태 갱신 |
+| `OverturnTask` | Normal | 2ms | MPU6050 가속도 읽기 및 전복 상태 판단 |
+| `DisplayTask` | Low | 4ms | 배터리 전압 환산 및 LED 표시 |
 
-주기 태스크는 `vTaskDelayUntil()`을 사용합니다. 수신 태스크는 `osMessageQueueGet(..., osWaitForever)`로 프레임이 도착할 때까지 대기합니다. 표의 주기는 코드의 설정값이며, 실제 실행 지연을 측정한 결과는 아닙니다.
+주기 태스크는 `vTaskDelayUntil()`로 실행 시점을 관리하고, 수신 태스크는 `osMessageQueueGet(..., osWaitForever)`로 대기합니다. 위 주기는 **요청한 지연값**이며 실측 최악 응답시간이나 주기 보장치를 의미하지 않습니다. `DisplayTask`의 주석에는 200ms로 남아 있지만, 실제 호출 인자는 **4ms**입니다.
 
-### iBus 프레임 전달
+### 이벤트 및 데이터 흐름
 
 ```mermaid
 flowchart TD
-    ISR["USART1 RX 인터럽트"] -->|"32바이트 프레임 복사"| Q["iBusRxQueue / 3개 프레임"]
-    Q --> RX["ReceiverTask / 검증·파싱"]
-    RX --> STATE["조종 입력 / 수신 시각 / Failsafe 상태"]
-    STATE --> CTRL["ControlTask"]
-    IMU["OverturnTask / 전복 상태"] --> CTRL
-    CTRL --> OUT["모터 PWM / 방향 / 경고 LED"]
+    USART["USART1 RXNE ISR"] -->|"32B 프레임 복사"| Q["iBusRxQueue\n3 × 32B"]
+    Q --> RX["ReceiverTask\n검증·파싱"]
+    RX --> STATE["조종 채널 / 정상 프레임 시각 / Failsafe"]
+    STATE --> CONTROL["ControlTask"]
+    MPU["MPU6050"] -->|"I2C1 DMA 요청"| OVERTURN["OverturnTask"]
+    DMA["I2C 완료/오류 콜백"] -->|"accelDoneSem"| OVERTURN
+    OVERTURN --> FLAG["전복 플래그"]
+    FLAG --> CONTROL
+    CONTROL --> PWM["TIM1 PWM / GPIO / 경고 LED"]
+    ADC["ADC1 순환 DMA"] --> DISPLAY["DisplayTask"]
+    DISPLAY --> SPI["MAX7219 / LED 매트릭스"]
 ```
 
-- ISR은 바이트 수집과 프레임 큐 전달을 담당하고, 체크섬 검사와 파싱은 수신 태스크에서 처리합니다.
-- 큐는 **32바이트 메시지 3개**를 저장하며, ISR에서는 대기 시간 `0`으로 전송합니다.
-- 프레임을 큐에 복사해 ISR 수신 버퍼와 태스크 처리 데이터를 분리했습니다.
-- 파싱된 `iBus` 구조체의 대입과 제어 태스크의 채널 값 읽기에 임계구역을 적용했습니다.
+**UART 수신 처리 설계:** ISR에서 수신 프레임을 조립해 큐로 복사하고, `ReceiverTask`에서 체크섬 검사와 파싱을 수행합니다. 이렇게 ISR 수신 버퍼와 태스크가 처리하는 프레임을 분리하여, 처리 도중 수신 버퍼가 다음 프레임으로 덮어써지는 문제를 방지하도록 구성했습니다. 큐는 32바이트 프레임 3개를 담을 수 있으며 **가득 찼을 때의 별도 복구 처리는 아직 구현되지 않았습니다.** 파싱된 `iBus` 구조체의 대입 및 일부 읽기에는 임계구역을 적용했습니다.
 
-**코드:** [태스크·제어 로직](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/main.c) · [UART ISR](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/stm32f4xx_it.c)
+관련 코드: [UART ISR](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/stm32f4xx_it.c) · [태스크 및 제어](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/main.c) · [iBus 처리](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/FS-iA6B.c)
 
-### 슈퍼루프에서 변경한 점
+## 4. 핵심 구현
 
-| 항목 | 슈퍼루프 (`main`) | FreeRTOS (`freertos`) |
-| --- | --- | --- |
-| 기능 실행 | 하나의 메인 루프에서 순차 처리 | 제어·수신·센서·표시 태스크로 분리 |
-| 주기 관리 | TIM3 검사 플래그와 루프 실행 흐름 | 태스크별 `vTaskDelayUntil()` |
-| 프레임 전달 | 공유 수신 버퍼와 완료 플래그 | 메시지 큐를 통한 프레임 복사 |
-| 수신 대기 | 루프에서 완료 플래그 확인 | 큐에서 블로킹 대기 |
-| 실행 우선순위 | 루프 내 호출 순서에 의존 | 모터 제어와 수신에 높은 우선순위 부여 |
+### 4.1 PWM 차동 구동
 
-센서 읽기와 표시 작업을 각각의 태스크로 분리해 기능별 실행 주기와 우선순위를 명시했습니다. 다만 I2C·SPI 전송 자체는 블로킹 API를 사용하며, RTOS 적용에 따른 응답시간 개선 수치는 아직 측정하지 않았습니다.
-
-## 4. 주요 구현
-
-### PWM 기반 차동 조향
-
-스틱 중심값 `1500`을 기준으로 전후진 입력과 조향 입력을 계산합니다.
+좌·우 모터 출력은 조종기 스틱의 중립값 `1500`을 기준으로 계산합니다.
 
 ```c
 int16_t throttle = go_back - 1500;
 int16_t steer = left_right - 1500;
 
-int16_t left_motor = throttle - steer;
+int16_t left_motor  = throttle - steer;
 int16_t right_motor = throttle + steer;
 ```
 
-각 출력의 부호로 모터 방향 GPIO를 설정하고, 절댓값을 TIM1의 `CCR1`·`CCR2`에 반영합니다. 현재 코드는 좌·우 모터의 속도 차이를 이용하는 차동 조향 방식입니다.
+출력의 부호에 따라 모터 드라이버의 방향 GPIO를 바꾸고, 크기를 TIM1 비교 레지스터(`CCR1`, `CCR2`)에 반영합니다. 이 구현은 별도의 조향 서보가 아닌 **두 모터의 속도 차이를 이용한 차동 조향**입니다.
 
-### 통신 장애 및 전복 시 모터 정지
+### 4.2 Fail-safe 및 전복 보호
 
-- 체크섬이 정상인 프레임을 처리할 때 `last_ibus_rx_tick`을 갱신합니다.
-- `ControlTask`가 10 ms마다 경과 시간을 확인하고, **100 ms 이상**이면 `sigfail_flag`를 설정합니다.
-- 수신 데이터에서 추출한 Failsafe 값도 정지 판단에 사용합니다.
-- `sigfail_flag` 또는 `overturn_flag`가 설정되면 좌·우 PWM 비교값을 `0`으로 만들고 적색 LED를 켭니다.
-- 전복 판정은 100 ms마다 읽은 `Az < 0` 조건이 연속 5회 성립하면 설정합니다. 정상 방향으로 돌아온 뒤 `RH` 채널이 `1400~1600` 범위를 벗어나면 전복 플래그를 해제합니다.
+- **통신 끊김:** 정상 체크섬 프레임을 마지막으로 처리한 시각부터 100ms 이상 경과하면 `sigfail_flag` 설정
+- **수신기 Failsafe:** 파싱 결과에서 Failsafe 신호를 감지하면 `sigfail_flag` 설정
+- **전복:** `Az < 0`가 5회 연속 관찰되면 `overturn_flag` 설정
+- **정지:** 두 플래그 중 하나라도 설정되면 좌·우 PWM 비교값을 0으로 설정하고 적색 LED 점등
+- **전복 해제:** `Az >= 0`이면서 `RH` 채널이 1400~1600 범위 밖일 때 전복 플래그 해제
 
-통신 장애는 정상 프레임 처리 결과에 따라 해제되며, 전복 상태는 위의 별도 해제 조건을 사용합니다.
+전복 로직은 현재 **가속도 Z축 부호 기반의 간단한 조건 판정**입니다. 센서 장착 방향과 동적 가속도에 영향을 받을 수 있으며, 칼만 필터나 센서 융합을 구현한 상태는 아닙니다.
 
-**코드:** [타임아웃·파싱](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/FS-iA6B.c) · [모터 제어·전복 판정](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/main.c)
+### 4.3 MPU6050 I2C 읽기: DMA 및 완료 이벤트
 
-### MAX7219 드라이버 및 배터리 표시
+`MPU6050_Read_Accel()`은 가속도 레지스터 `0x3B`부터 6바이트 수신을 `HAL_I2C_Mem_Read_DMA()`로 요청합니다. I2C 완료/오류 콜백에서는 상태를 갱신하고 ISR용 세마포어 API로 `accelDoneSem`을 알립니다.
 
-MAX7219 레지스터 설정과 주소·데이터 전송 함수를 작성했습니다.
+**현재 구현·검토 사항:** 센서 읽기 함수의 `osSemaphoreAcquire(accelDoneSemHandle, 0)`는 **대기시간 0**이므로, DMA 완료까지 블로킹으로 기다리지 않습니다. 이 호출이 즉시 실패하면 함수가 종료되고 기존 `Az` 값이 유지될 수 있습니다. 따라서 이를 '항상 최신 센서값을 수신한 뒤 판정한다'고 표현하지 않습니다. DMA 적용이 전체 CPU 부하를 줄인다고 단정하지도 않습니다.
 
-| 레지스터 | 주소 | 설정값 | 의미 |
-| --- | --- | --- | --- |
-| Display Test | `0x0F` | `0x00` | 테스트 모드 해제 |
-| Shutdown | `0x0C` | `0x01` | 정상 동작 |
-| Scan Limit | `0x0B` | `0x07` | DIG0~DIG7 스캔 |
-| Intensity | `0x0A` | `0x08` | 밝기 설정 |
-| Decode Mode | `0x09` | `0x00` | 숫자 디코딩 없이 비트 패턴 사용 |
+이번 최적화 실험에서는 **6바이트의 짧은 I2C 전송**에서 IT와 DMA 방식을 비교하고, `HAL_I2C_Mem_Read_DMA()` 호출 시 전송 준비 구간에 폴링이 남는 점을 분석했습니다. 정량적인 CPU 사용률·응답시간 비교 수치는 추후 재현 가능한 측정 자료와 함께 정리할 예정입니다.
 
-SPI로 주소와 데이터 총 2바이트를 전송하고, GPIO로 LOAD를 LOW → HIGH 전환합니다. 초기화 시 8개 표시 레지스터를 지운 뒤, 배터리 단계에 해당하는 패턴을 주소 `4`·`5`에 기록합니다.
+관련 코드: [MPU6050 드라이버](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/MPU6050.c) · [I2C 콜백](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/main.c)
 
-ADC 값은 코드의 환산 계수 `0.002417f`로 전압으로 변환합니다. `freertos`의 단계 계산은 현재 `7.4 V`를 기준으로 하고 상한을 8단계로 제한합니다. 이 값은 현재 구현의 환산 기준이며, 배터리 완충 전압이나 정밀한 잔여 용량 추정값을 의미하지 않습니다.
+### 4.4 배터리 측정 및 MAX7219 표시
 
-**코드:** [MAX7219 드라이버](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/max7219.c)
+ADC1은 12비트로 배터리 분압 신호를 변환하고, DMA2 순환 모드로 측정값을 갱신합니다. `DisplayTask`는 다음과 같이 전압과 8단계 표시값을 계산합니다.
 
-## 5. 소스 코드 안내
+```c
+batVolt  = (adcVal & 0xFFF) * 0.002417f;
+batLevel = batVolt / 7.4f / 0.125f + 1;
+batLevel = batLevel > 8 ? 8 : batLevel;
+```
 
-| 파일 | 역할 |
+MAX7219에는 SPI1로 **레지스터 주소 1바이트 + 데이터 1바이트**를 전송하고 LOAD 핀을 토글합니다. 초기화 시 Display Test 해제(`0x0F`), 정상 동작(`0x0C`), Scan Limit(`0x0B`), Intensity(`0x0A`), No-Decode(`0x09`)를 설정합니다. 현재 전압 환산 및 단계화는 프로젝트 내 경험적 설정이며 실제 배터리 잔량(SOC)을 정밀하게 추정하는 알고리즘은 아닙니다.
+
+관련 코드: [MAX7219 드라이버](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/max7219.c)
+
+## 5. 실행시간 분석 및 개선 과정
+
+프로젝트는 기능 구현뿐 아니라 **RTOS 스케줄링과 주변장치 처리 오버헤드를 관찰하는 실험**도 포함합니다.
+
+| 주제 | 수행 내용 | 해석 / 한계 |
+| --- | --- | --- |
+| 슈퍼루프 → FreeRTOS | 제어·수신·전복·표시를 태스크로 분리 | 기능별 우선순위와 실행 조건 명시 |
+| UART 프레임 처리 | ISR의 32바이트 프레임을 큐로 복사해 태스크에서 파싱 | 수신 버퍼와 파싱 버퍼 분리 |
+| I2C IT vs DMA | MPU6050의 6바이트 읽기 구현·비교 | 짧은 전송에서는 DMA 설정/처리 비용도 고려해야 함 |
+| I2C HAL 내부 동작 | DMA 함수의 레지스터 주소 전송 및 상태 확인 경로 분석 | DMA 호출이 모든 단계를 즉시 비동기로 만드는 것은 아님 |
+| SystemView 계측 | ISR 진입/종료 및 I2C 관련 마커 삽입 | 측정 환경과 재현 로그를 추가 문서화할 필요가 있음 |
+
+**주의:** 이 표는 코드와 실험 과정의 범위를 정리한 것이며, 우선순위 조정에 따른 지연 감소량이나 DMA의 성능 우위를 검증 완료했다는 뜻은 아닙니다.
+
+## 6. 소스 구성
+
+| 경로 | 용도 |
 | --- | --- |
-| `Core/Src/main.c` | 초기화, 모터 제어, 보호 로직, 전압 환산. FreeRTOS 브랜치에서는 태스크·큐 생성 및 태스크 본문 포함 |
-| `Core/Src/stm32f4xx_it.c` | UART 및 DMA 등의 인터럽트 처리 |
-| `Core/Src/FS-iA6B.c` | iBus 체크섬, 채널 파싱, 통신 타임아웃 |
-| `Core/Src/MPU6050.c` | 센서 초기화 및 데이터 읽기 |
-| `Core/Src/max7219.c` | MAX7219 초기화, SPI 전송, 표시 패턴 |
-| `Core/Inc/FreeRTOSConfig.h` | FreeRTOS 커널 설정 (`freertos` 브랜치) |
-| `test.ioc` | STM32CubeMX 핀·주변장치·미들웨어 설정 |
+| [`Core/Src/main.c`](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/main.c) | MCU 초기화, 모터/보호 로직, 태스크 본문, I2C 콜백 |
+| [`Core/Src/stm32f4xx_it.c`](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/stm32f4xx_it.c) | USART, DMA, I2C 인터럽트 진입점 및 SystemView ISR 마커 |
+| [`Core/Src/FS-iA6B.c`](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/FS-iA6B.c) | iBus 체크섬, 채널 파싱, 100ms 타임아웃 검사 |
+| [`Core/Src/MPU6050.c`](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/MPU6050.c) | MPU6050 초기화 및 센서 데이터 읽기 |
+| [`Core/Src/max7219.c`](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Src/max7219.c) | MAX7219 레지스터 제어와 표시 |
+| [`Core/Inc/FreeRTOSConfig.h`](https://github.com/qwerasdfuiop/rc_car/blob/freertos/Core/Inc/FreeRTOSConfig.h) | FreeRTOS 커널 설정 |
+| [`test.ioc`](https://github.com/qwerasdfuiop/rc_car/blob/freertos/test.ioc) | CubeMX 핀, DMA, 인터럽트, FreeRTOS 설정 |
 
-[main 소스](https://github.com/qwerasdfuiop/rc_car/tree/main/Core/Src) · [FreeRTOS 소스](https://github.com/qwerasdfuiop/rc_car/tree/freertos/Core/Src)
+## 7. 빌드·실행
 
-## 6. 빌드 및 실행
+```bash
+git clone https://github.com/qwerasdfuiop/rc_car.git
+cd rc_car
+git switch freertos
+```
 
-1. 저장소를 복제하고 원하는 실행 구조의 브랜치를 선택합니다.
+1. STM32CubeIDE에서 **File → Import → General → Existing Projects into Workspace**로 가져옵니다.
+2. `test.ioc`의 핀 배치와 실제 하드웨어 배선을 확인합니다.
+3. 프로젝트를 빌드하고 ST-LINK로 NUCLEO-F446RE에 다운로드합니다.
+4. iBus 수신, 모터 PWM, 통신 끊김, 전복·복구, 배터리 표시를 순서대로 확인합니다.
+5. 실행시간 계측이 필요하면 해당 브랜치에 포함된 SystemView 설정과 디버그 환경을 별도로 확인합니다.
 
-   ```bash
-   git clone https://github.com/qwerasdfuiop/rc_car.git
-   cd rc_car
-   git switch freertos
-   ```
+슈퍼루프 구현을 확인하려면 `git switch main`으로 전환하세요.
 
-   슈퍼루프 버전은 `git switch main`으로 선택합니다.
+## 8. 남은 과제
 
-2. STM32CubeIDE에서 **File → Import → General → Existing Projects into Workspace**로 프로젝트를 가져옵니다.
-3. 선택한 브랜치의 `test.ioc`를 확인하고 실제 배선을 핀 설정에 맞춥니다.
-4. 프로젝트를 빌드한 뒤 ST-LINK로 보드에 다운로드합니다.
-5. 수신·센서·표시 동작을 확인하고 주행, 수신 끊김, 전복 및 복구 조건을 점검합니다.
+- [ ] I2C DMA 완료를 소비하는 시점과 센서값 갱신 순서를 명확히 분리하고, 오류/타임아웃 경로 정리
+- [ ] 큐 포화·프레임 드롭 계측 및 처리 정책 추가
+- [ ] 공유 상태·플래그의 동기화 범위 검토
+- [ ] 태스크 실행시간, 주기 지터, ISR 시간, 통신 장애 후 정지 지연을 동일 조건에서 계측
+- [ ] I2C IT/DMA 비교 실험의 조건·측정 로그·CPU 사용률 공개
+- [ ] 모터 PWM 범위 제한 및 중립 구간, 전복 판정 노이즈 대응 개선
+- [ ] 배터리 전압 환산 보정 및 테스트 결과·실물 사진·시연 영상 추가
 
-## 7. 개발 과정과 개선할 점
+---
 
-슈퍼루프 기반으로 주변장치와 주행 기능을 통합한 뒤, FreeRTOS를 적용하면서 기능별 태스크 분리, 큐 기반 프레임 전달, 공유 구조체 보호를 구현했습니다. MAX7219는 데이터시트를 바탕으로 초기화 및 표시 함수를 작성했으며, 하드웨어 문제를 점검할 때는 PC 시리얼 터미널과 멀티미터를 활용했습니다.
-
-앞으로 보완할 항목은 다음과 같습니다.
-
-- [ ] 큐 포화 시 프레임 유실 횟수 기록 및 처리 정책 정리
-- [ ] 공유 상태 플래그와 전복 해제용 채널 읽기의 동기화 검토
-- [ ] 모터 혼합 출력의 범위 제한 및 스틱 중립 구간 적용
-- [ ] 배터리 전압 환산·표시 단계 보정
-- [ ] 태스크 실행시간·스택 사용량·장애 감지 후 정지 지연 측정
-- [ ] 배선도, 실물 사진, 주행·보호 동작 영상 및 시험 결과 추가
-
-> 구현 설명은 저장소 코드 기준입니다. 실행 주기와 임계값은 설정값이며, 실측 성능이나 모든 장애 조건에 대한 검증을 의미하지 않습니다.
+**프로젝트 목표:** STM32 주변장치를 단순히 구동하는 수준을 넘어, 인터럽트-태스크 간 데이터 전달·실시간 제어·보호 로직·실측 기반 성능 분석을 하나의 소형 임베디드 시스템에서 연습하고 검증하는 것입니다.
