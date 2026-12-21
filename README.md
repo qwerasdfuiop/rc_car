@@ -6,6 +6,15 @@ STM32F446RE 기반 RC카에 **무선 조종, 차동 구동, 전복 감지, 통�
 
 > **브랜치 안내:** [`main`](https://github.com/qwerasdfuiop/rc_car/tree/main)은 슈퍼루프 구현, [`freertos`](https://github.com/qwerasdfuiop/rc_car/tree/freertos)은 최신 RTOS 구현 및 계측 실험입니다. 아래 FreeRTOS 내용은 **`freertos` 브랜치(2026-12-10 기준)**를 설명합니다. README가 있는 `main` 코드에 RTOS 태스크가 구현되어 있다는 뜻은 아닙니다.
 
+## 시연 영상
+
+| RC카 주행 | RC카 전복 감지 |
+| --- | --- |
+| [![RC카 주행 영상](https://img.youtube.com/vi/-2_4NrNCeEc/hqdefault.jpg)](https://youtu.be/-2_4NrNCeEc) | [![RC카 전복 영상](https://img.youtube.com/vi/I-h8Pc95VRc/hqdefault.jpg)](https://www.youtube.com/watch?v=I-h8Pc95VRc) |
+| [주행 영상 보기](https://youtu.be/-2_4NrNCeEc) | [전복 영상 보기](https://www.youtube.com/watch?v=I-h8Pc95VRc) |
+
+위 썸네일을 클릭하면 YouTube에서 각 시연 영상을 볼 수 있습니다.
+
 ## 1. 프로젝트 개요
 
 | 구분 | 내용 |
@@ -180,7 +189,7 @@ git switch freertos
 - [ ] 태스크 실행시간, 주기 지터, ISR 시간, 통신 장애 후 정지 지연을 동일 조건에서 계측
 - [ ] I2C IT/DMA 비교 실험의 조건·측정 로그·CPU 사용률 공개
 - [ ] 모터 PWM 범위 제한 및 중립 구간, 전복 판정 노이즈 대응 개선
-- [ ] 배터리 전압 환산 보정 및 테스트 결과·실물 사진·시연 영상 추가
+- [ ] 배터리 전압 환산 보정 및 추가 테스트 결과·실물 사진 정리
 
 ---
 
